@@ -22,6 +22,13 @@
   <section class="results" aria-labelledby="results-title">
     <h2 id="results-title">Shape changes</h2>
     <p id="summary" role="status">Compare two samples or try the demo.</p>
+    <div id="change-filters" class="filter-bar" role="group" aria-label="Filter shape changes" data-selected="all" hidden>
+      <button type="button" data-kind="all" aria-controls="changes" aria-pressed="true">All <span aria-hidden="true"></span></button>
+      <button type="button" data-kind="added" aria-controls="changes" aria-pressed="false">Added <span aria-hidden="true"></span></button>
+      <button type="button" data-kind="removed" aria-controls="changes" aria-pressed="false">Removed <span aria-hidden="true"></span></button>
+      <button type="button" data-kind="type" aria-controls="changes" aria-pressed="false">Type changes <span aria-hidden="true"></span></button>
+    </div>
+    <p id="view-status" role="status" hidden></p>
     <ul id="changes" aria-label="Detected changes"></ul>
   </section>
   <footer>Compares observed sample shapes, not a complete API schema. Array item order and counts are ignored.</footer>

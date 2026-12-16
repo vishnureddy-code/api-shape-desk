@@ -22,3 +22,16 @@ li{padding:9px 0;border-top:1px solid var(--edge);overflow-wrap:anywhere}
 strong{color:var(--accent);margin-right:.5em}
 footer{margin:18px 0}
 @media(max-width:630px){main{padding-top:26px}.editors{grid-template-columns:minmax(0,1fr);gap:10px}textarea{height:140px}}
+
+/* The selection marker follows the pressed filter without shifting the labels. */
+[hidden]{display:none!important}
+.filter-bar{--slot:0;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:38rem;border:1px solid var(--edge);border-radius:12px;background:#101514;padding:4px}
+.filter-bar[data-selected="added"]{--slot:1}.filter-bar[data-selected="removed"]{--slot:2}.filter-bar[data-selected="type"]{--slot:3}
+.filter-bar::before{content:"";position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/4);border-radius:8px;background:var(--accent);transform:translateX(calc(100% * var(--slot)));transition:transform 180ms cubic-bezier(.2,.75,.3,1)}
+.filter-bar button{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;gap:.15rem .35rem;padding:.25rem .15rem;min-width:0;background:transparent;color:#eef3ec;line-height:1.2;font-size:clamp(.7rem,2.2vw,.88rem)}
+.filter-bar button[aria-pressed="true"]{color:#122013}
+.filter-bar button:focus-visible{outline-offset:-3px}.filter-bar button[aria-pressed="true"]:focus-visible{outline-color:#122013}
+.filter-bar span{font-variant-numeric:tabular-nums;opacity:.8}
+#view-status{color:var(--muted);font-size:.86rem}
+@media(prefers-reduced-motion:reduce){.filter-bar::before{transition:none}}
+@media(forced-colors:active){.filter-bar::before{display:none}.filter-bar button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-4px}}

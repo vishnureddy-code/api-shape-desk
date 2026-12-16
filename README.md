@@ -7,10 +7,10 @@ Open `index.html` from the extracted directory. No server, dependency install, a
 - Each array is summarized by the observed types at each item path, not element order or frequency. Fields only observed in some sample items are still included.
 - Results reflect the two samples, not a JSON Schema contract. An empty array tells the tool nothing about its possible elements. Standard JSON parsing uses the last occurrence of duplicate object keys.
 - No input values are sent or stored by the app; field names appear in the results. Avoid production secrets in demos or screenshots.
-- The browser UI displays the first 200 changes and reports when it truncates the list. Input size and nesting are bounded for responsiveness.
+- Use **All**, **Added**, **Removed**, or **Type changes** to focus the results. Counts include every detected change; each view shows its first 200 matches and says when more exist. Input size and nesting are bounded for responsiveness.
 
-Run the engine checks with Node.js 18+:
+Run the engine and interface checks with Node.js 18+:
 
 ```
-node --test shape.test.js
+node --test shape.test.js app.test.js
 ```
