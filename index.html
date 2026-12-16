@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>API Shape Desk | Compare JSON response shapes</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="shape.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <p class="eyebrow">DEVELOPER TOOLS <span>01 / OFFLINE</span></p>
+  <h1>API Shape Desk</h1>
+  <p class="lede">Spot added fields, missing fields and type changes between two JSON responses. Values are ignored and samples never leave this page.</p>
+  <section class="editors" aria-label="JSON samples">
+    <div><label for="baseline">01 · Baseline sample</label><textarea id="baseline" rows="10" spellcheck="false" autocomplete="off" placeholder='{"status":"ok"}'></textarea><p class="error" id="baseline-error"></p></div>
+    <div><label for="candidate">02 · Candidate sample</label><textarea id="candidate" rows="10" spellcheck="false" autocomplete="off" placeholder='{"status":200}'></textarea><p class="error" id="candidate-error"></p></div>
+  </section>
+  <div class="actions"><button id="compare">Compare shapes</button><button class="secondary" id="demo">Load fictional demo</button><button class="secondary" id="clear">Clear</button></div>
+  <section class="results" aria-labelledby="results-title">
+    <h2 id="results-title">Shape changes</h2>
+    <p id="summary" role="status">Compare two samples or try the demo.</p>
+    <ul id="changes" aria-label="Detected changes"></ul>
+  </section>
+  <footer>Compares observed sample shapes, not a complete API schema. Array item order and counts are ignored.</footer>
+</main>
+</body>
+</html>
