@@ -35,3 +35,9 @@ footer{margin:18px 0}
 #view-status{color:var(--muted);font-size:.86rem}
 @media(prefers-reduced-motion:reduce){.filter-bar::before{transition:none}}
 @media(forced-colors:active){.filter-bar::before{display:none}.filter-bar button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-4px}}
+
+.baseline-tools { margin: 1rem 0; padding: 1rem; border: 1px solid currentColor; border-radius: .75rem; }
+.baseline-tools h2 { margin-top: 0; }
+#baseline-status:empty { display: none; }
+#baseline:read-only { opacity: .75; }
+.baseline-tools [hidden] { display: none; }

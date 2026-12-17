@@ -28,8 +28,49 @@
     visit(root, [], "$");
     return rows;
   }
+  const SNAPSHOT_LIMIT = 2000000;
+  const allowedTypes = new Set(["array", "boolean", "null", "number", "object", "string"]);
+  const labelFor = path => "$" + path.map(part => part === null ? "[*]" : "[" + JSON.stringify(part) + "]").join("");
+  function snapshot(rows) {
+    const paths = [...rows].sort(([a], [b]) => a < b ? -1 : Number(a > b))
+      .map(([path, row]) => [JSON.parse(path), [...row.types].sort()]);
+    const output = JSON.stringify({ format: "api-shape-desk", version: 1, paths });
+    if (output.length > SNAPSHOT_LIMIT) throw new Error("This shape is too large to export.");
+    return output;
+  }
+  function readSnapshot(input) {
+    const invalid = () => new Error("Choose a valid API Shape Desk baseline (version 1).");
+    if (typeof input !== "string" || input.length > SNAPSHOT_LIMIT) throw invalid();
+    let data;
+    try { data = JSON.parse(input); } catch { throw invalid(); }
+    if (!data || Object.keys(data).sort().join(",") !== "format,paths,version" ||
+        data.format !== "api-shape-desk" || data.version !== 1 || !Array.isArray(data.paths) ||
+        data.paths.length < 1 || data.paths.length > MAX_NODES) throw invalid();
+    const rows = new Map();
+    for (const pair of data.paths) {
+      if (!Array.isArray(pair) || pair.length !== 2) throw invalid();
+      const [path, types] = pair;
+      if (!Array.isArray(path) || path.length > MAX_DEPTH ||
+          !path.every(part => part === null || typeof part === "string") ||
+          !Array.isArray(types) || !types.length || types.length > allowedTypes.size ||
+          !types.every(type => allowedTypes.has(type)) || new Set(types).size !== types.length ||
+          (!path.length && types.length !== 1)) throw invalid();
+      const key = JSON.stringify(path);
+      if (rows.has(key)) throw invalid();
+      rows.set(key, { label: labelFor(path), types: new Set(types) });
+    }
+    if (!rows.has("[]")) throw invalid();
+    for (const [path] of data.paths) {
+      if (!path.length) continue;
+      const parent = rows.get(JSON.stringify(path.slice(0, -1)));
+      if (!parent?.types.has(path.at(-1) === null ? "array" : "object")) throw invalid();
+    }
+    return rows;
+  }
   function compare(baseline, candidate) {
-    const left = inspect(baseline), right = inspect(candidate);
+    return compareShapes(inspect(baseline), inspect(candidate));
+  }
+  function compareShapes(left, right) {
     const changes = [];
     for (const key of new Set([...left.keys(), ...right.keys()])) {
       const a = left.get(key), b = right.get(key);
@@ -41,7 +82,7 @@
     }
     return changes.sort((a, b) => a.path < b.path ? -1 : Number(a.path > b.path));
   }
-  const api = { compare, inspect };
+  const api = { compare, compareShapes, inspect, snapshot, readSnapshot, SNAPSHOT_LIMIT };
   if (typeof module === "object" && module.exports) module.exports = api;
   else window.ShapeDesk = api;
 })();
