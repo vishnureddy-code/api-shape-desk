@@ -13,7 +13,7 @@ function session() {
     setAttribute(key, value) { this.attrs[key] = value; },
     removeAttribute(key) { delete this.attrs[key]; },
     addEventListener(name, run) { this.listeners[name] = run; },
-    fire(name) { this.listeners[name](); },
+    fire(name) { return this.listeners[name](); },
     append(...children) { this.children.push(...children); },
     replaceChildren(...children) { this.children = children; },
     focus() { this.focused = true; }
@@ -27,11 +27,16 @@ function session() {
     querySelector() { return this.span; }
   }));
   by("change-filters").querySelectorAll = () => controls;
+  let fileBlob, revoked;
+  const downloads = [];
   vm.runInNewContext(fs.readFileSync(require.resolve("./app"), "utf8"), {
-    ShapeDesk,
-    document: { getElementById: by, createElement: node, createDocumentFragment: node, createTextNode: s => s }
+    ShapeDesk, Blob, setTimeout: fn => fn(),
+    URL: { createObjectURL(blob) { fileBlob = blob; return "blob:mock"; }, revokeObjectURL(ref) { revoked = ref; } },
+    document: { body: node(), getElementById: by,
+      createElement: tag => Object.assign(node(), { click() { downloads.push([tag, this.href, this.download]); }, remove() {} }),
+      createDocumentFragment: node, createTextNode: s => s }
   });
-  return { by, controls, rows: () => by("changes").children[0]?.children ?? [] };
+  return { by, controls, downloads, exported: () => fileBlob, released: () => revoked, rows: () => by("changes").children[0]?.children ?? [] };
 }
 
 test("demo groups all change types and marks the selected option", () => {
@@ -78,4 +83,51 @@ test("invalid input, edits, and identical shapes clear stale filters", () => {
   assert.equal(by("change-filters").hidden, true);
   by("demo").fire("click");
   assert.equal(controls[0].attrs["aria-pressed"], "true");
+});
+
+
+test("imported baseline compares without retaining sample values or stale results", async () => {
+  const { by, rows } = session();
+  const shape = ShapeDesk.snapshot(ShapeDesk.inspect('{"item":42}'));
+  by("baseline-file").files = [{ size: shape.length, text: async () => shape }];
+  await by("baseline-file").fire("change");
+  assert.equal(by("baseline").readOnly, true);
+  assert.equal(by("baseline").value, "");
+  by("candidate").value = '{"item":"next"}';
+  by("compare").fire("click");
+  assert.equal(rows().length, 1);
+  assert.match(rows()[0].children[1], /item.*number → string/);
+  by("forget-baseline").fire("click");
+  assert.equal(by("baseline").readOnly, false);
+  assert.equal(rows().length, 0);
+});
+
+test("invalid file preserves pasted samples, and Clear cancels a pending import", async () => {
+  const { by } = session();
+  by("baseline").value = '{"item":1}';
+  by("baseline-file").files = [{ size: 2, text: async () => '[]' }];
+  await by("baseline-file").fire("change");
+  assert.equal(by("baseline").value, '{"item":1}');
+  assert.match(by("baseline-status").textContent, /valid API Shape Desk baseline/);
+  let finish;
+  by("baseline-file").files = [{ size: 100, text: () => new Promise(resolve => { finish = resolve; }) }];
+  const pending = by("baseline-file").fire("change");
+  by("clear").fire("click");
+  finish(ShapeDesk.snapshot(ShapeDesk.inspect('{"item":1}')));
+  await pending;
+  assert.equal(by("baseline").readOnly, false);
+  assert.equal(by("baseline-status").textContent, "");
+});
+
+
+test("Download shape creates a reusable JSON file without sample values", async () => {
+  const { by, downloads, exported, released } = session();
+  by("baseline").value = '{"item":"do not export this value"}';
+  by("save-baseline").fire("click");
+  assert.deepEqual(downloads, [["a", "blob:mock", "api-shape-baseline.json"]]);
+  assert.equal(exported().type, "application/json");
+  const output = await exported().text();
+  assert.doesNotMatch(output, /do not export/);
+  assert.equal(ShapeDesk.readSnapshot(output).get('["item"]').types.has("string"), true);
+  assert.equal(released(), "blob:mock");
 });

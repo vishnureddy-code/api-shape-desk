@@ -5,7 +5,7 @@ const filters = by("change-filters");
 const choices = [...filters.querySelectorAll("button")];
 const groups = new Map([["Added", "added"], ["Removed", "removed"], ["Type changed", "type"]]);
 const maxRows = 200;
-let result = [];
+let result = [], imported = null, importRequest = 0;
 function displayChanges(kind) {
   filters.dataset.selected = kind;
   const counts = { all: result.length, added: 0, removed: 0, type: 0 };
@@ -46,9 +46,9 @@ function reset() {
 }
 function run() {
   reset();
-  const invalid = [];
+  const invalid = [], shapes = [];
   for (const id of ids) {
-    try { ShapeDesk.inspect(by(id).value); }
+    try { shapes.push(id === "baseline" && imported ? imported : ShapeDesk.inspect(by(id).value)); }
     catch (error) {
       by(id + "-error").textContent = error.message;
       by(id).setAttribute("aria-invalid", "true");
@@ -61,7 +61,7 @@ function run() {
     by(invalid[0]).focus();
     return;
   }
-  result = ShapeDesk.compare(...ids.map(id => by(id).value));
+  result = ShapeDesk.compareShapes(...shapes);
   by("summary").textContent = result.length
     ? result.length + (result.length === 1 ? " shape change detected." : " shape changes detected.")
     : "No shape changes in these samples.";
@@ -71,18 +71,72 @@ function run() {
   displayChanges("all");
 }
 for (const id of ids) by(id).addEventListener("input", () => {
+  if (id === "baseline") importRequest++;
   reset();
   by("summary").textContent = "Samples changed. Compare again to refresh the results.";
 });
 by("compare").addEventListener("click", run);
 by("demo").addEventListener("click", () => {
+  forgetBaseline();
   by("baseline").value = JSON.stringify({items:[{id:42,status:"ready"}],page:1}, null, 2);
   by("candidate").value = JSON.stringify({items:[{id:"42",status:"ready"}],cursor:"next"}, null, 2);
   run();
 });
 by("clear").addEventListener("click", () => {
+  forgetBaseline();
   for (const id of ids) by(id).value = "";
   reset();
   by("summary").textContent = "Compare two samples or try the demo.";
   by("baseline").focus();
+});
+
+const upload = by("baseline-file"), notice = by("baseline-status");
+function forgetBaseline() {
+  importRequest++;
+  imported = null;
+  by("baseline").readOnly = false;
+  by("baseline").placeholder = '{"status":"ok"}';
+  by("forget-baseline").hidden = true;
+  notice.textContent = "";
+}
+by("forget-baseline").addEventListener("click", () => {
+  forgetBaseline();
+  reset();
+  by("summary").textContent = "Paste a baseline sample and compare again.";
+  by("baseline").focus();
+});
+by("open-baseline").addEventListener("click", () => upload.click());
+upload.addEventListener("change", async () => {
+  const file = upload.files[0], ticket = ++importRequest;
+  upload.value = "";
+  if (!file) return;
+  try {
+    if (file.size > ShapeDesk.SNAPSHOT_LIMIT * 4) throw new Error("Baseline file is too large.");
+    const shape = ShapeDesk.readSnapshot(await file.text());
+    if (ticket !== importRequest) return;
+    imported = shape;
+    by("baseline").value = "";
+    by("baseline").readOnly = true;
+    by("baseline").placeholder = "Using a baseline file. No sample values were loaded.";
+    by("forget-baseline").hidden = false;
+    reset();
+    notice.textContent = "Baseline loaded: " + shape.size + (shape.size === 1 ? " observed path." : " observed paths.");
+    by("summary").textContent = "Compare the loaded baseline with a candidate sample.";
+  } catch (error) {
+    if (ticket === importRequest) notice.textContent = error.message;
+  }
+});
+by("save-baseline").addEventListener("click", () => {
+  try {
+    const output = ShapeDesk.snapshot(imported || ShapeDesk.inspect(by("baseline").value));
+    const ref = URL.createObjectURL(new Blob([output], { type: "application/json" }));
+    const download = document.createElement("a");
+    download.href = ref;
+    download.download = "api-shape-baseline.json";
+    document.body.append(download);
+    download.click();
+    download.remove();
+    setTimeout(() => URL.revokeObjectURL(ref), 1000);
+    notice.textContent = "Baseline downloaded. It contains field names and types, not sample values.";
+  } catch (error) { notice.textContent = error.message; }
 });

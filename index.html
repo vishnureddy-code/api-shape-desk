@@ -19,6 +19,17 @@
     <div><label for="candidate">02 · Candidate sample</label><textarea id="candidate" rows="10" spellcheck="false" autocomplete="off" placeholder='{"status":200}'></textarea><p class="error" id="candidate-error"></p></div>
   </section>
   <div class="actions"><button id="compare">Compare shapes</button><button class="secondary" id="demo">Load fictional demo</button><button class="secondary" id="clear">Clear</button></div>
+  <section class="baseline-tools" aria-labelledby="baseline-title">
+    <h2 id="baseline-title">Reusable baseline</h2>
+    <p id="baseline-help">A baseline file stores paths and observed types, not sample values. Field names can still be sensitive. Nothing is saved automatically.</p>
+    <div class="actions">
+      <button type="button" class="secondary" id="save-baseline" aria-describedby="baseline-help">Download shape</button>
+      <button type="button" class="secondary" id="open-baseline">Choose baseline file</button>
+      <input type="file" id="baseline-file" accept=".json,application/json" hidden>
+      <button type="button" class="secondary" id="forget-baseline" hidden>Use a JSON sample instead</button>
+    </div>
+    <p id="baseline-status" role="status"></p>
+  </section>
   <section class="results" aria-labelledby="results-title">
     <h2 id="results-title">Shape changes</h2>
     <p id="summary" role="status">Compare two samples or try the demo.</p>
