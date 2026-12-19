@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const MAX_CHARS = 250000, MAX_DEPTH = 48, MAX_NODES = 25000;
+  const MAX_CHARS = 250000, MAX_DEPTH = 48, MAX_NODES = 25000, MAX_PATH_CHARS = 2000000;
   const kind = value => value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
   function inspect(input) {
     if (input.length > MAX_CHARS) throw new Error("Sample exceeds 250,000 characters.");
@@ -8,13 +8,17 @@
     try { root = JSON.parse(input); }
     catch { throw new Error("Invalid JSON. Check quotes, brackets and trailing commas."); }
     const rows = new Map();
-    let count = 0;
+    let count = 0, pathChars = 0;
     function visit(value, path, label) {
       if (++count > MAX_NODES || path.length > MAX_DEPTH) {
         throw new Error("Sample has too many values or is nested too deeply.");
       }
       const key = JSON.stringify(path);
-      if (!rows.has(key)) rows.set(key, { label, types: new Set() });
+      if (!rows.has(key)) {
+        pathChars += key.length;
+        if (pathChars > MAX_PATH_CHARS) throw new Error("Sample contains too much field-path data.");
+        rows.set(key, { label, types: new Set() });
+      }
       const type = kind(value);
       rows.get(key).types.add(type);
       if (type === "object") {
@@ -82,7 +86,7 @@
     }
     return changes.sort((a, b) => a.path < b.path ? -1 : Number(a.path > b.path));
   }
-  const api = { compare, compareShapes, inspect, snapshot, readSnapshot, SNAPSHOT_LIMIT };
+  const api = { compare, compareShapes, inspect, snapshot, readSnapshot, MAX_CHARS, SNAPSHOT_LIMIT };
   if (typeof module === "object" && module.exports) module.exports = api;
   else window.ShapeDesk = api;
 })();
