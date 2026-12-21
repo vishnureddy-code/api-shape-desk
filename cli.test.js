@@ -110,3 +110,85 @@ test("help passes, but unexpected flags and wrong argument counts are usage erro
     assert.match(r.stderr, /^Usage:/);
   }
 });
+
+const check = (t, rules, sample) => command("--json", "--check",
+  ...files(t, JSON.stringify({ version: 1, rules }), JSON.stringify(sample)));
+
+test("explicit rule fails on a type change but empty array items stay unobserved", () => {
+  const paths = ["telemetry-contract.json", "telemetry-before.json", "telemetry-after.json"]
+    .map(file => join(__dirname, "examples", file));
+  assert.equal(command("--check", paths[0], paths[1]).status, 0);
+  const r = command("--json", "--check", paths[0], paths[2]);
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr, "");
+  const output = JSON.parse(r.stdout);
+  assert.equal(output.mode, "contract");
+  assert.deepEqual(output.results.map(row => row.status), ["violation", "unobserved"]);
+  assert.doesNotMatch(r.stdout, /batteryPct|nickname|24\.2/);
+});
+
+test("no false failure on value changes, unspecified fields, or empty nested arrays", t => {
+  const r = check(t, [
+    { path: ["id"], types: ["number"] },
+    { path: ["groups", null, "items", null, "ok"], types: ["boolean"] }
+  ], { id: 700, groups: [{ items: [{ ok: true }] }, { items: [] }] });
+  assert.equal(r.status, 0);
+  const item = JSON.parse(r.stdout).results[1];
+  assert.equal(item.status, "unobserved");
+  assert.equal(item.matched, 1);
+  assert.equal(item.unobserved, 1);
+  assert.doesNotMatch(r.stdout, /700/);
+});
+
+test("valid items do not hide missing or wrong fields in neighboring items", t => {
+  const r = check(t, [{ path: ["items", null, "id"], types: ["number"] }],
+    { items: [{ id: 1 }, {}, { id: null }, false] });
+  const item = JSON.parse(r.stdout).results[0];
+  assert.equal(r.status, 1);
+  assert.equal(item.status, "violation");
+  assert.equal(item.missing, 2);
+  assert.deepEqual(item.wrongTypes, ["null"]);
+});
+
+test("an absent array is missing, not unobserved; null can be explicitly allowed", t => {
+  const r = check(t, [
+    { path: ["items", null], types: ["object"] },
+    { path: ["flag"], types: ["boolean", "null"] }
+  ], { flag: null });
+  assert.equal(r.status, 1);
+  assert.deepEqual(JSON.parse(r.stdout).results.map(row => [row.status, row.missing]),
+    [["violation", 1], ["pass", 0]]);
+});
+
+test("rules support the root and literal keys distinct from item wildcards", t => {
+  const r = check(t, [
+    { path: [], types: ["object"] },
+    { path: ["[*]"], types: ["number"] },
+    { path: ["__proto__"], types: ["null"] },
+    { path: ["toString"], types: ["string"] }
+  ], JSON.parse('{"[*]":2,"__proto__":null}'));
+  assert.equal(r.status, 1);
+  assert.deepEqual(JSON.parse(r.stdout).results.map(row => row.status),
+    ["pass", "pass", "pass", "violation"]);
+});
+
+test("rejects malformed, duplicate, or oversized rules and incompatible flags", t => {
+  const rule = { path: ["id"], types: ["number"] };
+  const paths = files(t, "{}", "{}");
+  for (const contract of [
+    { version: 2, rules: [rule] },
+    { version: 1, rules: [] },
+    { version: 1, rules: [rule, rule] },
+    { version: 1, rules: [{ path: [3], types: ["number"] }] },
+    { version: 1, rules: [{ path: ["x"], types: ["integer"] }] },
+    { version: 1, rules: [{ path: ["x"], types: ["number", "number"] }] },
+    { version: 1, rules: [{ path: ["x".repeat(35000)], types: ["number"] }] }
+  ]) {
+    writeFileSync(paths[0], JSON.stringify(contract));
+    const r = command("--check", ...paths);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /^Contract:/);
+    assert.equal(r.stdout, "");
+  }
+  assert.equal(command("--check", "--baseline-shape", ...paths).status, 2);
+});

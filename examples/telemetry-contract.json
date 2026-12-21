@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "rules": [
+    { "path": ["sensorId"], "types": ["number"] },
+    { "path": ["readings", null, "temperatureC"], "types": ["number"] }
+  ]
+}

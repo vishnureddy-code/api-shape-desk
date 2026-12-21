@@ -4,14 +4,17 @@ const { closeSync, constants, fstatSync, openSync, readSync } = require("node:fs
 const { TextDecoder } = require("node:util");
 const { compareShapes, inspect, readSnapshot, MAX_CHARS, SNAPSHOT_LIMIT } = require("./shape");
 
-const USAGE = "Usage: node cli.js [--json] [--baseline-shape] [--] BASELINE CANDIDATE";
+const { CONTRACT_LIMIT, readRules, evaluateRules } = require("./contract");
+const USAGE = "Usage: node cli.js [--json] [--baseline-shape] [--] BASELINE CANDIDATE" +
+  "\n       node cli.js [--json] --check [--] CONTRACT CANDIDATE";
 const NOTE = "Sample observations only; no contract or compatibility check was run.";
 const errors = new Set([
   "Sample exceeds 250,000 characters.",
   "Invalid JSON. Check quotes, brackets and trailing commas.",
   "Sample has too many values or is nested too deeply.",
   "Sample contains too much field-path data.",
-  "Choose a valid API Shape Desk baseline (version 1)."
+  "Choose a valid API Shape Desk baseline (version 1).",
+  "Choose a valid API Shape Desk contract (version 1)."
 ]);
 
 function readBounded(file, maxChars) {
@@ -36,10 +39,9 @@ function readBounded(file, maxChars) {
   }
 }
 
-function readShape(file, baselineFile, role) {
+function readInput(file, limit, parse, role) {
   try {
-    const source = readBounded(file, baselineFile ? SNAPSHOT_LIMIT : MAX_CHARS);
-    return baselineFile ? readSnapshot(source) : inspect(source);
+    return parse(readBounded(file, limit));
   } catch (err) {
     const msg = err.message;
     const reason = errors.has(msg) ? msg :
@@ -72,6 +74,34 @@ function unobservedItems(left, right) {
   return labels;
 }
 
+// Keep terminal control and text direction characters visible even in key names.
+const printable = value => value.replace(/[\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
+  c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+
+function checkContract(files, json) {
+  const rules = readInput(files[0], CONTRACT_LIMIT, readRules, "Contract");
+  const root = readInput(files[1], MAX_CHARS, source => {
+    inspect(source); // Apply the same size, depth, and value limits as sample comparison.
+    return JSON.parse(source);
+  }, "Candidate");
+  const results = evaluateRules(rules, root);
+  if (json) {
+    console.log(printable(JSON.stringify({ version: 1, mode: "contract", results })));
+  } else {
+    const lines = results.map(row => {
+      const details = [
+        "expected " + row.allowedTypes.join(" | "),
+        row.missing ? row.missing + " missing" : "",
+        row.wrongTypes.length ? "observed wrong type(s): " + row.wrongTypes.join(" | ") : "",
+        row.unobserved ? row.unobserved + " empty array branch(es)" : ""
+      ].filter(Boolean);
+      return row.status + ": " + printable(row.path) + " (" + details.join("; ") + ")";
+    });
+    console.log(["Explicit contract rules checked against this sample only.", ...lines].join("\n"));
+  }
+  if (results.some(row => row.status === "violation")) process.exitCode = 1;
+}
+
 function run(args) {
   if (args.length === 1 && args[0] === "--help") {
     console.log(USAGE + "\n" + NOTE);
@@ -84,13 +114,18 @@ function run(args) {
     if (!positional && arg === "--") {
       positional = true;
     } else if (!positional && arg.startsWith("-")) {
-      if (!["--json", "--baseline-shape"].includes(arg) || options.has(arg)) throw new Error(USAGE);
+      if (!["--json", "--baseline-shape", "--check"].includes(arg) || options.has(arg)) throw new Error(USAGE);
       options.add(arg);
     } else files.push(arg);
   }
-  if (files.length !== 2) throw new Error(USAGE);
-  const before = readShape(files[0], options.has("--baseline-shape"), "Baseline");
-  const after = readShape(files[1], false, "Candidate");
+  if (files.length !== 2 || (options.has("--check") && options.has("--baseline-shape"))) {
+    throw new Error(USAGE);
+  }
+  if (options.has("--check")) return checkContract(files, options.has("--json"));
+  const before = options.has("--baseline-shape") ?
+    readInput(files[0], SNAPSHOT_LIMIT, readSnapshot, "Baseline") :
+    readInput(files[0], MAX_CHARS, inspect, "Baseline");
+  const after = readInput(files[1], MAX_CHARS, inspect, "Candidate");
   const unobserved = unobservedItems(before, after);
   const changes = compareShapes(before, after).map(change => ({
     ...change,
@@ -98,9 +133,6 @@ function run(args) {
       change.status === "Removed" ? (unobserved.has(change.path) ? "Unobserved array items" : "Only in baseline") :
       change.status
   }));
-  // Keep terminal control and text direction characters visible even in key names.
-  const printable = value => value.replace(/[\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
-    c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
   if (options.has("--json")) {
     console.log(printable(JSON.stringify({ version: 1, mode: "sample", changes })));
   } else {

@@ -38,6 +38,21 @@ node cli.js --baseline-shape saved-shape.json after.json
 - The CLI reads local UTF-8 files only and does not write or send samples. Reports include field names and types, not values; review them before publishing CI logs or artifacts.
 - Samples are limited to 250,000 characters, 48 path levels, 25,000 values, and 2 million characters of retained path keys. Baseline snapshots are limited to 2 million characters.
 
+## Check explicit contract rules in CI
+
+Comparison mode never fails on a difference. Use the separate `--check` mode when you know which paths and types a candidate response must have:
+
+```sh
+node cli.js --check examples/telemetry-contract.json examples/telemetry-before.json
+node cli.js --check examples/telemetry-contract.json examples/telemetry-after.json
+```
+
+The first example passes. The second exits **1** because the required sensor ID is a string. The empty readings array leaves the temperature rule **unobserved**; it is not a violation. In check mode, **0** means no demonstrated violation, not complete coverage; **2** means invalid input or usage. Add `--json` for a versioned result with per-rule status, missing counts, observed wrong types, and empty-array counts.
+
+A contract file has `"version": 1` and a `"rules"` array. Each rule is an object with a required `"path"` (an array of literal field names; use JSON `null` for every array item and `[]` for the root) and `"types"` (one or more of `array`, `boolean`, `null`, `number`, `object`, `string`). A missing required path or disallowed type is a violation, even if other items match the same rule. A wrong or missing parent prevents reaching the required path; an existing empty array instead leaves any traversed item path unobserved. Omit optional fields from the rules. Listing `"null"` allows a present null, not omission. Limits: 128 distinct rules, 48 path levels, and 32,768 contract characters.
+
+This does not infer rules, validate against JSON Schema, check values, or prove compatibility across all responses. Use representative fixtures and explicitly review unobserved rules. Reports still contain field names; keep private rules and logs local.
+
 Run the engine, interface and CLI checks with Node.js 18+:
 
 ```
