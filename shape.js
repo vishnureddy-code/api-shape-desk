@@ -86,7 +86,36 @@
     }
     return changes.sort((a, b) => a.path < b.path ? -1 : Number(a.path > b.path));
   }
-  const api = { compare, compareShapes, inspect, snapshot, readSnapshot, MAX_CHARS, SNAPSHOT_LIMIT };
+  function unobservedItems(left, right) {
+    const labels = new Set();
+    const cache = new Map([["[]", false]]);
+    function absentUnderEmptyArray(path, key) {
+      if (cache.has(key)) return cache.get(key);
+      const parent = path.slice(0, -1);
+      const parentKey = JSON.stringify(parent);
+      const unobserved = !right.has(key) && (
+        (path.at(-1) === null && right.get(parentKey)?.types.has("array")) ||
+        absentUnderEmptyArray(parent, parentKey)
+      );
+      cache.set(key, unobserved);
+      return unobserved;
+    }
+    for (const [key, row] of left) {
+      if (!right.has(key) && absentUnderEmptyArray(JSON.parse(key), key)) labels.add(row.label);
+    }
+    return labels;
+  }
+  // Sample-only observations; an empty candidate array does not prove item removal.
+  function compareObservations(left, right) {
+    const unobserved = unobservedItems(left, right);
+    return compareShapes(left, right).map(change => ({
+      ...change,
+      status: change.status === "Added" ? "Only in candidate" :
+        change.status === "Removed" ? (unobserved.has(change.path) ? "Unobserved array items" : "Only in baseline") :
+        change.status
+    }));
+  }
+  const api = { compare, compareShapes, compareObservations, inspect, snapshot, readSnapshot, MAX_CHARS, SNAPSHOT_LIMIT };
   if (typeof module === "object" && module.exports) module.exports = api;
   else window.ShapeDesk = api;
 })();

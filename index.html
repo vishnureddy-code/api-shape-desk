@@ -13,7 +13,7 @@
 <main>
   <p class="eyebrow">DEVELOPER TOOLS <span>01 / OFFLINE</span></p>
   <h1>API Shape Desk</h1>
-  <p class="lede">Spot added fields, missing fields and type changes between two JSON responses. Values are ignored and samples never leave this page.</p>
+  <p class="lede">Compare fields observed in two JSON responses, including type changes and unobserved array items. Values are ignored and samples never leave this page.</p>
   <section class="editors" aria-label="JSON samples">
     <div><label for="baseline">01 · Baseline sample</label><textarea id="baseline" rows="10" spellcheck="false" autocomplete="off" placeholder='{"status":"ok"}'></textarea><p class="error" id="baseline-error"></p></div>
     <div><label for="candidate">02 · Candidate sample</label><textarea id="candidate" rows="10" spellcheck="false" autocomplete="off" placeholder='{"status":200}'></textarea><p class="error" id="candidate-error"></p></div>
@@ -35,10 +35,12 @@
     <p id="summary" role="status">Compare two samples or try the demo.</p>
     <div id="change-filters" class="filter-bar" role="group" aria-label="Filter shape changes" data-selected="all" hidden>
       <button type="button" data-kind="all" aria-controls="changes" aria-pressed="true">All <span aria-hidden="true"></span></button>
-      <button type="button" data-kind="added" aria-controls="changes" aria-pressed="false">Added <span aria-hidden="true"></span></button>
-      <button type="button" data-kind="removed" aria-controls="changes" aria-pressed="false">Removed <span aria-hidden="true"></span></button>
+      <button type="button" data-kind="added" aria-controls="changes" aria-pressed="false">Candidate only <span aria-hidden="true"></span></button>
+      <button type="button" data-kind="removed" aria-controls="changes" aria-pressed="false">Baseline only <span aria-hidden="true"></span></button>
       <button type="button" data-kind="type" aria-controls="changes" aria-pressed="false">Type changes <span aria-hidden="true"></span></button>
+      <button type="button" data-kind="unobserved" aria-controls="changes" aria-pressed="false">Unobserved <span aria-hidden="true"></span></button>
     </div>
+    <p class="observation-note">Fields only present in one sample may be optional. Unobserved means an empty candidate array revealed no item types, not that those fields were removed.</p>
     <p id="view-status" role="status" hidden></p>
     <ul id="changes" aria-label="Detected changes"></ul>
   </section>

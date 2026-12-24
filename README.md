@@ -1,13 +1,13 @@
 # API Shape Desk
 
-An offline browser and command-line utility for comparing the structure of two JSON API response samples. See which paths appeared, disappeared, or changed type without chasing irrelevant changes to values.
+An offline browser and command-line utility for comparing the structure of two JSON API response samples. See paths observed only in one sample, type changes, and unobserved array items without chasing irrelevant changes to values.
 
-Open `index.html` from the extracted directory. No server, dependency install, account, or network access is needed. Click **Load fictional demo** to see a numeric ID become a string, a missing page number, and a new cursor field.
+Open `index.html` from the extracted directory. No server, dependency install, account, or network access is needed. Click **Load fictional demo** to see a numeric sensor ID become a string, a nickname observed only in the baseline, a new battery field, and unobserved readings.
 
 - Each array is summarized by the observed types at each item path, not element order or frequency. Fields only observed in some sample items are still included.
 - Results reflect the two samples, not a JSON Schema contract. An empty array tells the tool nothing about its possible elements. Standard JSON parsing uses the last occurrence of duplicate object keys.
 - No sample values are sent or saved by the app; field names appear in results and in any baseline file you download. Avoid sharing sensitive field names or screenshots.
-- Use **All**, **Added**, **Removed**, or **Type changes** to focus the results. Counts include every detected change; each view shows its first 200 matches and says when more exist. Input size and nesting are bounded for responsiveness.
+- Use **All**, **Candidate only**, **Baseline only**, **Type changes**, or **Unobserved** to focus the results. Counts include every detected change; each view shows its first 200 matches and says when more exist. Input size and nesting are bounded for responsiveness. Browser and terminal comparison use the same observational categories; the Unobserved filter separates candidate empty-array descendants from fields observed only in the baseline. Neither outcome proves a contract violation.
 
 ## Reuse a baseline across releases
 

@@ -3,12 +3,12 @@ const ids = ["baseline", "candidate"];
 const by = id => document.getElementById(id);
 const filters = by("change-filters");
 const choices = [...filters.querySelectorAll("button")];
-const groups = new Map([["Added", "added"], ["Removed", "removed"], ["Type changed", "type"]]);
+const groups = new Map([["Only in candidate", "added"], ["Only in baseline", "removed"], ["Type changed", "type"], ["Unobserved array items", "unobserved"]]);
 const maxRows = 200;
 let result = [], imported = null, importRequest = 0;
 function displayChanges(kind) {
   filters.dataset.selected = kind;
-  const counts = { all: result.length, added: 0, removed: 0, type: 0 };
+  const counts = { all: result.length, added: 0, removed: 0, type: 0, unobserved: 0 };
   for (const item of result) counts[groups.get(item.status)]++;
   for (const control of choices) {
     const count = counts[control.dataset.kind];
@@ -21,7 +21,7 @@ function displayChanges(kind) {
   for (const item of matching.slice(0, maxRows)) {
     const row = document.createElement("li"), label = document.createElement("strong");
     label.textContent = item.status;
-    row.append(label, document.createTextNode(item.path + " · " + (item.before || "absent") + " → " + (item.after || "absent")));
+    row.append(label, document.createTextNode(item.path + " · " + (item.before || "not observed") + " → " + (item.after || "not observed")));
     fragment.append(row);
   }
   by("changes").replaceChildren(fragment);
@@ -61,7 +61,7 @@ function run() {
     by(invalid[0]).focus();
     return;
   }
-  result = ShapeDesk.compareShapes(...shapes);
+  result = ShapeDesk.compareObservations(...shapes);
   by("summary").textContent = result.length
     ? result.length + (result.length === 1 ? " shape change detected." : " shape changes detected.")
     : "No shape changes in these samples.";
@@ -78,8 +78,8 @@ for (const id of ids) by(id).addEventListener("input", () => {
 by("compare").addEventListener("click", run);
 by("demo").addEventListener("click", () => {
   forgetBaseline();
-  by("baseline").value = JSON.stringify({items:[{id:42,status:"ready"}],page:1}, null, 2);
-  by("candidate").value = JSON.stringify({items:[{id:"42",status:"ready"}],cursor:"next"}, null, 2);
+  by("baseline").value = JSON.stringify({readings:[{temperatureC:24.2}],nickname:"Demo",sensorId:1}, null, 2);
+  by("candidate").value = JSON.stringify({readings:[],sensorId:"1",batteryPct:78}, null, 2);
   run();
 });
 by("clear").addEventListener("click", () => {

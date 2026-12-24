@@ -5,5 +5,5 @@ Open a pull request for changes to `main`. Describe the change and how you teste
 Run the tests from the repository root:
 
 ```sh
-node --test shape.test.js app.test.js
+node --test shape.test.js app.test.js cli.test.js
 ```

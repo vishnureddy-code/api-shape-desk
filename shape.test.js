@@ -62,3 +62,18 @@ test("an empty array reveals no item type; optional omission remains an observat
   assert.deepEqual(engine.compareShapes(base, empty).map(r => r.status), ["Removed", "Removed", "Removed"]);
   assert.deepEqual(engine.compare('{"id":1}', '{"id":2}'), []);
 });
+
+test("observation reports retain empty-array descendants without hiding actual omissions", () => {
+  const { compareObservations } = require("./shape");
+  const left = inspect('{"groups":[{"readings":[{"temp":1}]}],"gone":[1],"flag":null}');
+  const right = inspect('{"groups":[{"readings":[]}],"flag":2}');
+  const results = compareObservations(left, right);
+  assert.deepEqual(results.map(r => [r.path, r.status]), [
+    ['$["flag"]', "Type changed"],
+    ['$["gone"]', "Only in baseline"],
+    ['$["gone"][*]', "Only in baseline"],
+    ['$["groups"][*]["readings"][*]', "Unobserved array items"],
+    ['$["groups"][*]["readings"][*]["temp"]', "Unobserved array items"]
+  ]);
+  assert.deepEqual(compareObservations(require("./shape").readSnapshot(require("./shape").snapshot(left)), right), results);
+});

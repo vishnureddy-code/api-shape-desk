@@ -6,8 +6,8 @@ const fs = require("node:fs");
 const ShapeDesk = require("./shape");
 
 function session() {
-  const nodes = new Map(), options = ["all", "added", "removed", "type"];
-  const texts = ["All", "Added", "Removed", "Type changes"];
+  const nodes = new Map(), options = ["all", "added", "removed", "type", "unobserved"];
+  const texts = ["All", "Candidate only", "Baseline only", "Type changes", "Unobserved"];
   const node = () => ({
     dataset: {}, value: "", textContent: "", attrs: {}, children: [], listeners: {},
     setAttribute(key, value) { this.attrs[key] = value; },
@@ -42,7 +42,7 @@ function session() {
 test("demo groups all change types and marks the selected option", () => {
   const { by, controls, rows } = session();
   by("demo").fire("click");
-  assert.equal(rows().length, 3);
+  assert.equal(rows().length, 5);
   for (const i of [1, 2, 3]) {
     controls[i].fire("click");
     assert.equal(rows().length, 1);
@@ -50,7 +50,13 @@ test("demo groups all change types and marks the selected option", () => {
     assert.equal(controls[0].attrs["aria-pressed"], "false");
     assert.equal(controls[i].span.textContent, 1);
   }
-  assert.match(rows()[0].children[1], /id.*number → string/);
+  assert.match(rows()[0].children[1], /sensorId.*number → string/);
+  controls[4].fire("click");
+  assert.equal(rows().length, 2);
+  assert.equal(controls[4].attrs["aria-pressed"], "true");
+  assert.equal(controls[4].span.textContent, 2);
+  assert.ok(rows().every(row => row.children[0].textContent === "Unobserved array items"));
+  assert.match(rows()[1].children[1], /temperatureC.*number → not observed/);
 });
 
 test("filters find matches outside the first 200 rows", () => {
@@ -130,4 +136,19 @@ test("Download shape creates a reusable JSON file without sample values", async 
   assert.doesNotMatch(output, /do not export/);
   assert.equal(ShapeDesk.readSnapshot(output).get('["item"]').types.has("string"), true);
   assert.equal(released(), "blob:mock");
+});
+
+test("browser telemetry demo matches terminal fixture observations", () => {
+  const { by, rows } = session();
+  by("demo").fire("click");
+  const before = JSON.parse(fs.readFileSync(require.resolve("./examples/telemetry-before.json"), "utf8"));
+  const after = JSON.parse(fs.readFileSync(require.resolve("./examples/telemetry-after.json"), "utf8"));
+  assert.deepEqual(JSON.parse(by("baseline").value), before);
+  assert.deepEqual(JSON.parse(by("candidate").value), after);
+  const expected = ShapeDesk.compareObservations(ShapeDesk.inspect(JSON.stringify(before)), ShapeDesk.inspect(JSON.stringify(after)));
+  assert.equal(rows().length, expected.length);
+  for (const [i, row] of rows().entries()) {
+    assert.equal(row.children[0].textContent, expected[i].status);
+    assert.ok(row.children[1].startsWith(expected[i].path + " · "));
+  }
 });
