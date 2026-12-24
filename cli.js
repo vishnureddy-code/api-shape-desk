@@ -2,7 +2,7 @@
 
 const { closeSync, constants, fstatSync, openSync, readSync } = require("node:fs");
 const { TextDecoder } = require("node:util");
-const { compareShapes, inspect, readSnapshot, MAX_CHARS, SNAPSHOT_LIMIT } = require("./shape");
+const { compareObservations, inspect, readSnapshot, MAX_CHARS, SNAPSHOT_LIMIT } = require("./shape");
 
 const { CONTRACT_LIMIT, readRules, evaluateRules } = require("./contract");
 const USAGE = "Usage: node cli.js [--json] [--baseline-shape] [--] BASELINE CANDIDATE" +
@@ -52,26 +52,6 @@ function readInput(file, limit, parse, role) {
     // Never include machine paths, source excerpts, or runtime errors in output.
     throw new Error(role + ": " + reason);
   }
-}
-
-function unobservedItems(left, right) {
-  const labels = new Set();
-  const cache = new Map([["[]", false]]);
-  function absentUnderEmptyArray(path, key) {
-    if (cache.has(key)) return cache.get(key);
-    const parent = path.slice(0, -1);
-    const parentKey = JSON.stringify(parent);
-    const unobserved = !right.has(key) && (
-      (path.at(-1) === null && right.get(parentKey)?.types.has("array")) ||
-      absentUnderEmptyArray(parent, parentKey)
-    );
-    cache.set(key, unobserved);
-    return unobserved;
-  }
-  for (const [key, row] of left) {
-    if (!right.has(key) && absentUnderEmptyArray(JSON.parse(key), key)) labels.add(row.label);
-  }
-  return labels;
 }
 
 // Keep terminal control and text direction characters visible even in key names.
@@ -126,13 +106,7 @@ function run(args) {
     readInput(files[0], SNAPSHOT_LIMIT, readSnapshot, "Baseline") :
     readInput(files[0], MAX_CHARS, inspect, "Baseline");
   const after = readInput(files[1], MAX_CHARS, inspect, "Candidate");
-  const unobserved = unobservedItems(before, after);
-  const changes = compareShapes(before, after).map(change => ({
-    ...change,
-    status: change.status === "Added" ? "Only in candidate" :
-      change.status === "Removed" ? (unobserved.has(change.path) ? "Unobserved array items" : "Only in baseline") :
-      change.status
-  }));
+  const changes = compareObservations(before, after);
   if (options.has("--json")) {
     console.log(printable(JSON.stringify({ version: 1, mode: "sample", changes })));
   } else {
