@@ -192,3 +192,66 @@ test("rejects malformed, duplicate, or oversized rules and incompatible flags", 
   }
   assert.equal(command("--check", "--baseline-shape", ...paths).status, 2);
 });
+
+test("snapshot captures only paths and types, in deterministic order, and round-trips", t => {
+  const before = '{"items":[{"id":111111},{"id":"private value"}],"meta":null}';
+  const after = '{"meta":null,"items":[{"id":"changed"}]}';
+  const paths = files(t, before, after);
+  const captured = command("--snapshot", paths[0]);
+  assert.equal(captured.status, 0);
+  assert.equal(captured.stderr, "");
+  assert.equal(captured.stdout.trimEnd(), snapshot(inspect(before)));
+  assert.doesNotMatch(captured.stdout, /111111|private value/);
+  writeFileSync(paths[0], captured.stdout);
+  const report = command("--json", "--baseline-shape", ...paths);
+  assert.equal(report.status, 0);
+  assert.deepEqual(JSON.parse(report.stdout).changes, [
+    { path: '$["items"][*]["id"]', status: "Type changed", before: "number | string", after: "string" }
+  ]);
+});
+
+test("snapshot safely escapes terminal controls in paths while retaining import semantics", t => {
+  const { readSnapshot } = require("./shape");
+  const key = "literal\u001b\u202e\u0085";
+  const input = JSON.stringify({ [key]: ["fictional text", 12345] });
+  const paths = files(t, input, "{}");
+  const captured = command("--snapshot", "--", paths[0]);
+  assert.equal(captured.status, 0);
+  assert.doesNotMatch(captured.stdout, /[\u001b\u202e\u0085]|fictional text|12345/);
+  assert.equal(snapshot(readSnapshot(captured.stdout)), snapshot(inspect(input)));
+  writeFileSync(paths[0], "\uFEFFnull");
+  assert.deepEqual(JSON.parse(command("--snapshot", paths[0]).stdout).paths, [[[], ["null"]]]);
+});
+
+test("snapshot reports invalid input and rejects mixed modes without partial JSON", t => {
+  const paths = files(t, '{"private":"fictional-secret",}', "{}");
+  const bad = command("--snapshot", paths[0]);
+  assert.equal(bad.status, 2);
+  assert.equal(bad.stdout, "");
+  assert.match(bad.stderr, /^Sample: Invalid JSON/);
+  assert.doesNotMatch(bad.stderr, /fictional-secret|left\.json/);
+  const missing = command("--snapshot", paths[0] + ".missing");
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /^Sample: Could not read/);
+  for (const args of [
+    ["--snapshot"], ["--snapshot", ...paths], ["--snapshot", "--json", paths[0]],
+    ["--snapshot", "--baseline-shape", paths[0]], ["--snapshot", "--check", paths[0]],
+    ["--snapshot", "--snapshot", paths[0]]
+  ]) {
+    const r = command(...args);
+    assert.equal(r.status, 2);
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, /^Usage:/);
+  }
+});
+
+test("snapshot rejects a representation too large after terminal-safe escaping", t => {
+  const repeated = "\u202e".repeat(3000);
+  const input = JSON.stringify({ [repeated]: Object.fromEntries(Array.from({ length: 120 }, (_, n) => [n, true])) });
+  const [file] = files(t, input, "{}");
+  assert.doesNotThrow(() => snapshot(inspect(input)));
+  const r = command("--snapshot", file);
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, "");
+  assert.match(r.stderr, /^Sample: This shape is too large to export/);
+});
