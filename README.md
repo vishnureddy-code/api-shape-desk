@@ -38,6 +38,17 @@ node cli.js --baseline-shape saved-shape.json after.json
 - The CLI reads local UTF-8 files only and does not write or send samples. Reports include field names and types, not values; review them before publishing CI logs or artifacts.
 - Samples are limited to 250,000 characters, 48 path levels, 25,000 values, and 2 million characters of retained path keys. Baseline snapshots are limited to 2 million characters.
 
+## Capture a baseline from the terminal
+
+Capture the baseline from a local sample without opening the browser:
+
+```sh
+node cli.js --snapshot examples/telemetry-before.json > saved-shape.json
+node cli.js --baseline-shape saved-shape.json examples/telemetry-after.json
+```
+
+The snapshot is the same version 1 format used by **Choose baseline file** in the browser. It contains paths and observed type sets, not sample values. Stable path/type ordering makes it suitable for reviewing structural differences across releases. The command writes JSON only to standard output and exits **0** on success or **2** on invalid input/usage; it does not infer required contract rules. Use `--snapshot` alone (no `--json` or other mode flags). If redirecting to a file, choose a different destination from the input: shell redirection can overwrite an existing file even if the command fails. Keep snapshots local if field names are sensitive.
+
 ## Check explicit contract rules in CI
 
 Comparison mode never fails on a difference. Use the separate `--check` mode when you know which paths and types a candidate response must have:

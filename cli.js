@@ -2,17 +2,19 @@
 
 const { closeSync, constants, fstatSync, openSync, readSync } = require("node:fs");
 const { TextDecoder } = require("node:util");
-const { compareObservations, inspect, readSnapshot, MAX_CHARS, SNAPSHOT_LIMIT } = require("./shape");
+const { compareObservations, inspect, snapshot, readSnapshot, MAX_CHARS, SNAPSHOT_LIMIT } = require("./shape");
 
 const { CONTRACT_LIMIT, readRules, evaluateRules } = require("./contract");
 const USAGE = "Usage: node cli.js [--json] [--baseline-shape] [--] BASELINE CANDIDATE" +
-  "\n       node cli.js [--json] --check [--] CONTRACT CANDIDATE";
+  "\n       node cli.js [--json] --check [--] CONTRACT CANDIDATE" +
+  "\n       node cli.js --snapshot [--] SAMPLE";
 const NOTE = "Sample observations only; no contract or compatibility check was run.";
 const errors = new Set([
   "Sample exceeds 250,000 characters.",
   "Invalid JSON. Check quotes, brackets and trailing commas.",
   "Sample has too many values or is nested too deeply.",
   "Sample contains too much field-path data.",
+  "This shape is too large to export.",
   "Choose a valid API Shape Desk baseline (version 1).",
   "Choose a valid API Shape Desk contract (version 1)."
 ]);
@@ -58,6 +60,16 @@ function readInput(file, limit, parse, role) {
 const printable = value => value.replace(/[\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
   c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 
+function exportSnapshot(file) {
+  const output = readInput(file, MAX_CHARS, source => {
+    const encoded = printable(snapshot(inspect(source)));
+    // Count terminal-safe escaping and the newline against the same import limit.
+    if (encoded.length + 1 > SNAPSHOT_LIMIT) throw new Error("This shape is too large to export.");
+    return encoded;
+  }, "Sample");
+  console.log(output);
+}
+
 function checkContract(files, json) {
   const rules = readInput(files[0], CONTRACT_LIMIT, readRules, "Contract");
   const root = readInput(files[1], MAX_CHARS, source => {
@@ -94,9 +106,13 @@ function run(args) {
     if (!positional && arg === "--") {
       positional = true;
     } else if (!positional && arg.startsWith("-")) {
-      if (!["--json", "--baseline-shape", "--check"].includes(arg) || options.has(arg)) throw new Error(USAGE);
+      if (!["--json", "--baseline-shape", "--check", "--snapshot"].includes(arg) || options.has(arg)) throw new Error(USAGE);
       options.add(arg);
     } else files.push(arg);
+  }
+  if (options.has("--snapshot")) {
+    if (files.length !== 1 || options.size !== 1) throw new Error(USAGE);
+    return exportSnapshot(files[0]);
   }
   if (files.length !== 2 || (options.has("--check") && options.has("--baseline-shape"))) {
     throw new Error(USAGE);
